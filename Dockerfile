@@ -1,32 +1,16 @@
-FROM python:3.12-slim
+FROM runpod/pytorch:2.3.0-py3.11-cuda12.1.1-devel-ubuntu22.04
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Poetry
-ENV POETRY_HOME=/opt/poetry
-RUN curl -sSL https://install.python-poetry.org | python3 - && \
-    cd /usr/local/bin && \
-    ln -s /opt/poetry/bin/poetry && \
-    poetry config virtualenvs.create false
-
-# Copy poetry files
-COPY pyproject.toml poetry.lock ./
-
-# Install dependencies
-RUN poetry install --no-interaction --no-root
-
-# Copy the rest of the application
 COPY . .
 
-# Expose the port the app runs on
-EXPOSE 8123
+ENV PYTHONUNBUFFERED=1
+ENV MODEL_PATH=/workspace/output/mxbai-resume-ranker/checkpoint-21594
+ENV DEVICE=cuda
 
-# Command to run the application
-CMD ["poetry", "run", "python", "server.py", "start-server"]
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--loop", "uvloop"]
